@@ -98,7 +98,7 @@ function useLiveSnapshot(
 	const [store, setStore] = useState<LocalStore | null>(null);
 	const [data, setData] = useState<Pick<
 		CalendarSnapshot,
-		"accounts" | "events"
+		"accounts" | "events" | "done"
 	> | null>(null);
 	const [now, setNow] = useState(nowIso);
 	useEffect(() => {
@@ -233,6 +233,8 @@ export function App() {
 								console.warn("Unsubscribing failed:", e),
 							),
 						onDismissDropped: (id: string) => void store.dismissDropped(id),
+						onDone: (id: string, calendarId: string, at: string | null) =>
+							void store.setDone(id, calendarId, at),
 					}
 				: {})}
 			{...(window.__SCHEDEE_SCROLL_TOP__ === undefined

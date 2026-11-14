@@ -315,7 +315,9 @@ export function DaysView({
 	const visible = events.filter((e) => !calendars.get(e.calendarId)?.hidden);
 	const nowMin = now.hour * 60 + now.minute + now.second / 60;
 	const nowY = nowMin * PX_PER_MIN;
-	const isPast = (e: CalendarEvent) =>
+	// Done counts as over, whatever the clock says.
+	const isPast = (e: CalendarEvent & { done?: string }) =>
+		!!e.done ||
 		Temporal.PlainDateTime.compare(
 			e.allDay
 				? Temporal.PlainDate.from(e.end).toPlainDateTime()

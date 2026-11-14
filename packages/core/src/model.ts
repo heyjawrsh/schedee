@@ -106,6 +106,8 @@ export interface EventInstance extends CalendarEvent {
 	sourceId: string;
 	/** For occurrences of a series: the original start key (series format and zone). */
 	occurrence?: string;
+	/** When the user marked it done, which is when it really ended (zone as `start`). */
+	done?: string;
 }
 
 /** A static snapshot of everything the week view needs to render. */
@@ -117,4 +119,6 @@ export interface CalendarSnapshot {
 	timeZoneLabel: string;
 	accounts: Account[];
 	events: CalendarEvent[];
+	/** Instances the user marked done on this device: instance id to when. */
+	done?: Record<string, string>;
 }

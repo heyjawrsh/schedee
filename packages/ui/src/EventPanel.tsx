@@ -69,6 +69,8 @@ export interface EventPanelProps {
 	onDelete: (scope: EditScope) => void;
 	/** Put the cursor in the title, for an event that was just created. */
 	focusTitle?: boolean;
+	/** Marks it done (true) or not (false). Offered even on events the user can't edit. */
+	onDone?: (done: boolean) => void;
 }
 
 /**
@@ -225,6 +227,7 @@ export function EventPanel({
 	onChange,
 	onDelete,
 	focusTitle = false,
+	onDone,
 }: EventPanelProps) {
 	const recurring = !!instance.occurrence;
 	const [scope, setScope] = useState<EditScope>("this");
@@ -311,7 +314,7 @@ export function EventPanel({
 		<div className="sch-ep" data-event-panel={instance.id}>
 			<div className="sch-ep__head">
 				<span>Event</span>
-				{!readOnly && (
+				{(!readOnly || onDone) && (
 					<span className="sch-menuwrap">
 						<button
 							type="button"
@@ -323,19 +326,34 @@ export function EventPanel({
 						</button>
 						{moreOpen && (
 							<div className="sch-menu" role="menu">
-								<button
-									type="button"
-									role="menuitem"
-									className="sch-menu__item sch-menu__item--danger"
-									onClick={() => {
-										setMoreOpen(false);
-										onDelete(scope);
-									}}
-								>
-									{recurring && scope === "all"
-										? "Delete all events"
-										: "Delete event"}
-								</button>
+								{onDone && (
+									<button
+										type="button"
+										role="menuitem"
+										className="sch-menu__item"
+										onClick={() => {
+											setMoreOpen(false);
+											onDone(!instance.done);
+										}}
+									>
+										{instance.done ? "Mark as not done" : "Mark as done"}
+									</button>
+								)}
+								{!readOnly && (
+									<button
+										type="button"
+										role="menuitem"
+										className="sch-menu__item sch-menu__item--danger"
+										onClick={() => {
+											setMoreOpen(false);
+											onDelete(scope);
+										}}
+									>
+										{recurring && scope === "all"
+											? "Delete all events"
+											: "Delete event"}
+									</button>
+								)}
 							</div>
 						)}
 					</span>

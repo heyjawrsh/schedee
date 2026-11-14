@@ -79,6 +79,15 @@ export interface DavWrite {
 	error?: string;
 }
 
+/** A meeting the user marked done on this device. Never sent to the provider. */
+export interface DoneMark {
+	/** The instance: an event id, or a series occurrence's id. */
+	id: string;
+	calendarId: string;
+	/** When it was marked, which is when it really ended. Zone as the event's times. */
+	at: string;
+}
+
 /** The CalDAV resource an event belongs to. */
 export const resourceOf = (e: Pick<CalendarEvent, "id" | "recurringEventId">) =>
 	e.recurringEventId ?? e.id;
@@ -108,6 +117,7 @@ export class SchedeeDB extends Dexie {
 	feeds!: EntityTable<Feed, "calendarId">;
 	davObjects!: EntityTable<DavObject, "id">;
 	davOutbox!: EntityTable<DavWrite, "id">;
+	done!: EntityTable<DoneMark, "id">;
 
 	constructor(name = "schedee") {
 		super(name);
@@ -139,6 +149,7 @@ export class SchedeeDB extends Dexie {
 					.startsWith("caldav:")
 					.delete();
 			});
+		this.version(6).stores({ done: "id, calendarId" });
 	}
 }
 
@@ -147,8 +158,12 @@ export interface LocalStore {
 	/** Resolves once the store holds at least the seed data. */
 	ready: Promise<void>;
 	subscribe(
-		onChange: (s: Pick<CalendarSnapshot, "accounts" | "events">) => void,
+		onChange: (
+			s: Pick<CalendarSnapshot, "accounts" | "events" | "done">,
+		) => void,
 	): () => void;
+	/** Marks an instance done at `at`, or clears the mark with null. */
+	setDone(id: string, calendarId: string, at: string | null): Promise<void>;
 	putEvent(e: CalendarEvent): Promise<void>;
 	deleteEvent(id: string): Promise<void>;
 	/**
@@ -345,6 +360,9 @@ export function createLocalStore(
 					({ order: _order, ...a }) => a,
 				),
 				events: await db.events.toArray(),
+				done: Object.fromEntries(
+					(await db.done.toArray()).map((d) => [d.id, d.at]),
+				),
 			})).subscribe({
 				next: onChange,
 				error: (e) => console.error("store", e),
@@ -526,6 +544,7 @@ export function createLocalStore(
 					db.outbox,
 					db.davOutbox,
 					db.davObjects,
+					db.done,
 				],
 				async () => {
 					const account = await db.accounts.get(id);
@@ -535,12 +554,17 @@ export function createLocalStore(
 					if (ids.length) {
 						await db.events.where("calendarId").anyOf(ids).delete();
 						await db.davObjects.where("calendarId").anyOf(ids).delete();
+						await db.done.where("calendarId").anyOf(ids).delete();
 					}
 					await db.syncState.where("accountId").equals(id).delete();
 					await db.credentials.delete(id);
 					await db.accounts.delete(id);
 				},
 			);
+		},
+		async setDone(id, calendarId, at) {
+			if (at) await db.done.put({ id, calendarId, at });
+			else await db.done.delete(id);
 		},
 		feeds: () => db.feeds.toArray(),
 		addFeed(calendar, url) {

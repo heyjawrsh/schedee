@@ -74,7 +74,9 @@ export function MonthView({
 		const c = calendars.get(e.calendarId);
 		return chipColors(c?.color ?? "#B3B4B4", c?.colorDark, theme, past);
 	};
-	const isPast = (e: CalendarEvent) =>
+	// Done counts as over, whatever the clock says.
+	const isPast = (e: CalendarEvent & { done?: string }) =>
+		!!e.done ||
 		Temporal.PlainDateTime.compare(
 			e.allDay
 				? Temporal.PlainDate.from(e.end).toPlainDateTime()

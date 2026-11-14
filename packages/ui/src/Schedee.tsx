@@ -105,6 +105,8 @@ export interface SchedeeProps {
 	onGlobalShortcut?: (action: GlobalAction, keys: string) => Promise<boolean>;
 	/** Each new value starts a new event today, as from a system-wide shortcut. */
 	createRequest?: number;
+	/** Marks an instance done at `at` (now), or clears it with null. Without it there's no option. */
+	onDone?: (instanceId: string, calendarId: string, at: string | null) => void;
 }
 
 /** The app frame: sidebar, main view (day, N days, week or month) and context panel. */
@@ -131,6 +133,7 @@ export function Schedee({
 	globalShortcuts,
 	onGlobalShortcut,
 	createRequest,
+	onDone,
 }: SchedeeProps) {
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
@@ -162,15 +165,20 @@ export function Schedee({
 	const eventsRef = useRef(events);
 	eventsRef.current = events;
 
-	const instances = useMemo(
-		() =>
-			expandEvents(
-				events,
-				{ start: first, end: last.add({ days: 1 }) },
-				snapshot.timeZone,
-			),
-		[events, snapshot.timeZone, first, last],
-	);
+	const done = snapshot.done;
+	const instances = useMemo(() => {
+		const all = expandEvents(
+			events,
+			{ start: first, end: last.add({ days: 1 }) },
+			snapshot.timeZone,
+		);
+		return done
+			? all.map((i) => {
+					const at = done[i.id];
+					return at ? { ...i, done: at } : i;
+				})
+			: all;
+	}, [events, snapshot.timeZone, first, last, done]);
 
 	const past = useRef<{ forward: EditResult; back: EditResult }[]>([]);
 	const future = useRef<{ forward: EditResult; back: EditResult }[]>([]);
@@ -264,6 +272,17 @@ export function Schedee({
 		create(start.toString(), start.add({ hours: 1 }).toString());
 	};
 	const canCreate = !!onCommit && !!defaultCalendar;
+
+	/** A timed event that has started can be marked done; one that is can be unmarked. */
+	const doneable = (i: EventInstance) =>
+		!!i.done ||
+		(!i.allDay &&
+			Temporal.PlainDateTime.compare(
+				Temporal.PlainDateTime.from(i.start),
+				now,
+			) <= 0 &&
+			Temporal.PlainDateTime.compare(Temporal.PlainDateTime.from(i.end), now) >
+				0);
 
 	// A system-wide shortcut: go to today and start an event at the next quarter hour.
 	const createToday = useRef<() => void>(() => {});
@@ -554,6 +573,16 @@ export function Schedee({
 							commit(applyDelete(eventsRef.current, selected, scope));
 							setSelectedId(null);
 						}}
+						{...(onDone && doneable(selected)
+							? {
+									onDone: (on: boolean) =>
+										onDone(
+											selected.id,
+											selected.calendarId,
+											on ? snapshot.now : null,
+										),
+								}
+							: {})}
 					/>
 				) : query.trim() ? (
 					<SearchResults
