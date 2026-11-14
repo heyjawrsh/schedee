@@ -11,8 +11,14 @@ const at = (minutes: number) => {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 };
 
-/** Opens the app with an event that started 15 minutes ago and runs 45 more. */
-async function openWith(page: Page, calendarId: string, title: string) {
+/** Opens the app with an event, by default one that started 15 minutes ago and runs 45 more. */
+async function openWith(
+	page: Page,
+	calendarId: string,
+	title: string,
+	from = -15,
+	to = 45,
+) {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
 	await page.locator("[data-schedee-ready]").waitFor();
@@ -33,8 +39,8 @@ async function openWith(page: Page, calendarId: string, title: string) {
 			id: `${calendarId}-now`,
 			calendarId,
 			title,
-			start: at(-15),
-			end: at(45),
+			start: at(from),
+			end: at(to),
 			allDay: false,
 		},
 	);
@@ -79,4 +85,27 @@ test("someone else's meeting can be marked done but not deleted", async ({
 		page.getByRole("menuitem", { name: "Mark as done" }),
 	).toBeVisible();
 	await expect(page.getByRole("menuitem", { name: /Delete/ })).toHaveCount(0);
+});
+
+test("a meeting that ran over can still be marked done, for a while", async ({
+	page,
+}) => {
+	await openWith(page, "personal", "Ran long", -50, -20);
+	await chip(page, "Ran long").click();
+	await panel(page).getByRole("button", { name: "More actions" }).click();
+	await expect(
+		page.getByRole("menuitem", { name: "Mark as done" }),
+	).toBeVisible();
+});
+
+test("a meeting that ended hours ago can't be marked done", async ({
+	page,
+}) => {
+	await openWith(page, "personal", "Long gone", -220, -190);
+	await chip(page, "Long gone").click();
+	await panel(page).getByRole("button", { name: "More actions" }).click();
+	await expect(page.getByRole("menuitem", { name: /Delete/ })).toBeVisible();
+	await expect(
+		page.getByRole("menuitem", { name: "Mark as done" }),
+	).toHaveCount(0);
 });

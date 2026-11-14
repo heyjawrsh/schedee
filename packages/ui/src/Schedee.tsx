@@ -63,6 +63,8 @@ const SEARCH_YEARS_BACK = 5;
 const SEARCH_YEARS_AHEAD = 2;
 /** Undo depth. */
 const HISTORY = 100;
+/** How long after its scheduled end a meeting can still be marked done. */
+const OVERRUN_HOURS = 3;
 
 const isTyping = (t: EventTarget | null) =>
 	t instanceof HTMLElement &&
@@ -273,7 +275,10 @@ export function Schedee({
 	};
 	const canCreate = !!onCommit && !!defaultCalendar;
 
-	/** A timed event that has started can be marked done; one that is can be unmarked. */
+	/**
+	 * A timed event can be marked done from its start until a few hours after its scheduled end,
+	 * so a meeting that ran over records when it really ended. One that is done can be unmarked.
+	 */
 	const doneable = (i: EventInstance) =>
 		!!i.done ||
 		(!i.allDay &&
@@ -281,8 +286,10 @@ export function Schedee({
 				Temporal.PlainDateTime.from(i.start),
 				now,
 			) <= 0 &&
-			Temporal.PlainDateTime.compare(Temporal.PlainDateTime.from(i.end), now) >
-				0);
+			Temporal.PlainDateTime.compare(
+				Temporal.PlainDateTime.from(i.end).add({ hours: OVERRUN_HOURS }),
+				now,
+			) > 0);
 
 	// A system-wide shortcut: go to today and start an event at the next quarter hour.
 	const createToday = useRef<() => void>(() => {});
