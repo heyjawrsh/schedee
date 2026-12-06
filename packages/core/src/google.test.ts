@@ -45,9 +45,41 @@ describe("google calendars", () => {
 			),
 		).toMatchObject({ name: "Holidays", subscribed: true, hidden: true });
 	});
+
+	it("keeps the calendar's default reminders", () => {
+		expect(
+			mapGoogleCalendar(
+				{
+					id: "ada@example.com",
+					summary: "Ada",
+					accessRole: "owner",
+					defaultReminders: [
+						{ method: "popup", minutes: 10 },
+						{ method: "email", minutes: 60 },
+					],
+				},
+				"google:ada@example.com",
+			).defaultReminders,
+		).toEqual([10, 60]);
+	});
 });
 
 describe("google events", () => {
+	it("tells reminders turned off apart from the calendar's defaults", () => {
+		const base = {
+			id: "r",
+			summary: "Sync",
+			start: { dateTime: "2026-11-10T15:00:00Z" },
+			end: { dateTime: "2026-11-10T16:00:00Z" },
+		};
+		const map = (reminders?: { useDefault: boolean }) =>
+			mapGoogleEvent({ ...base, ...(reminders ? { reminders } : {}) }, CAL, CHI)
+				?.reminders;
+		expect(map({ useDefault: true })).toBeUndefined();
+		expect(map()).toBeUndefined();
+		expect(map({ useDefault: false })).toEqual([]);
+	});
+
 	it("turns offset times into wall-clock time in the event's zone", () => {
 		const e = mapGoogleEvent(
 			{

@@ -6,6 +6,7 @@ import {
 	trayEvents,
 } from "@schedee/core";
 import {
+	type AlertPrefs,
 	type CalDavLogin,
 	type GlobalAction,
 	type MenuBarPrefs,
@@ -16,11 +17,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { demoSeed } from "./demo";
 import {
+	alertPrefs,
 	launchAtLogin,
 	menuBarPrefs,
 	onNewEventShortcut,
 	onTrayAction,
 	registerShortcuts,
+	saveAlertPrefs,
 	savedShortcuts,
 	saveMenuBarPrefs,
 	saveStillGoing,
@@ -158,6 +161,7 @@ function useDesktop(
 	const [shortcuts, setShortcuts] = useState(labels);
 	const [createRequest, setCreateRequest] = useState(0);
 	const [menuBar, setMenuBar] = useState(menuBarPrefs);
+	const [alerts, setAlerts] = useState(alertPrefs);
 	const [going, setGoing] = useState(stillGoing);
 	const [openRequest, setOpenRequest] = useState<{
 		id: string;
@@ -176,8 +180,8 @@ function useDesktop(
 	useEffect(() => {
 		if (!enabled || !live) return;
 		tray.current = trayEvents(live, going);
-		void setTray(menuBar, tray.current);
-	}, [enabled, live, going, menuBar]);
+		void setTray(menuBar, alerts, tray.current);
+	}, [enabled, live, going, menuBar, alerts]);
 
 	const latest = useRef({ live, store, going });
 	latest.current = { live, store, going };
@@ -230,6 +234,11 @@ function useDesktop(
 		onMenuBar: (p: MenuBarPrefs) => {
 			saveMenuBarPrefs(p);
 			setMenuBar(p);
+		},
+		alerts,
+		onAlerts: (p: AlertPrefs) => {
+			saveAlertPrefs(p);
+			setAlerts(p);
 		},
 	};
 }

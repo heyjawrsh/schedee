@@ -1,3 +1,4 @@
+mod alerts;
 mod caldav;
 mod desktop;
 mod feed;
@@ -9,10 +10,12 @@ mod tray;
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_autostart::Builder::new().build())
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .manage(desktop::Shortcuts::default())
     .manage(tray::Tray::default())
+    .manage(alerts::Alerts::default())
     .invoke_handler(tauri::generate_handler![
       google::google_sign_in,
       google::google_refresh,
@@ -25,6 +28,7 @@ pub fn run() {
       desktop::autostart_set,
       desktop::shortcut_set,
       tray::tray_set,
+      alerts::prompt_act,
     ])
     .setup(|app| {
       tray::start(app.handle());

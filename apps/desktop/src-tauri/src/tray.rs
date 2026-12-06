@@ -38,6 +38,12 @@ pub struct TrayEvent {
   pub join_label: Option<String>,
   #[serde(default)]
   pub going: bool,
+  /// Minutes before start to remind.
+  #[serde(default)]
+  pub reminders: Vec<i64>,
+  /// Has someone else on it, so it gets the join panel.
+  #[serde(default)]
+  pub meeting: bool,
 }
 
 #[derive(Deserialize, Clone, PartialEq, Debug, Default)]
@@ -48,6 +54,12 @@ pub struct TrayState {
   pub show_time: bool,
   /// Sorted by start.
   pub events: Vec<TrayEvent>,
+  /// Send a notification at each event's reminder times.
+  #[serde(default)]
+  pub reminders: bool,
+  /// Minutes before a meeting to offer to join it, or None for never.
+  #[serde(default)]
+  pub meeting_lead: Option<i64>,
 }
 
 #[derive(Default)]
@@ -99,7 +111,7 @@ fn span(ms: i64) -> String {
 }
 
 /// "5 min", "1 hr", "1 hr 5 min".
-fn span_long(ms: i64) -> String {
+pub(crate) fn span_long(ms: i64) -> String {
   let m = (ms + MIN - 1).max(0) / MIN;
   match (m / 60, m % 60) {
     (0, m) => format!("{m} min"),
@@ -117,7 +129,7 @@ fn clip(s: &str, n: usize) -> String {
   }
 }
 
-fn clock(ms: i64) -> String {
+pub(crate) fn clock(ms: i64) -> String {
   Local
     .timestamp_millis_opt(ms)
     .single()
@@ -298,16 +310,17 @@ fn menu<R: Runtime>(app: &AppHandle<R>, rows: &[Row]) -> tauri::Result<Menu<R>> 
   Ok(m)
 }
 
+/// The call link of an event the menu bar knows about.
+pub(crate) fn join_url<R: Runtime>(app: &AppHandle<R>, id: &str) -> Option<String> {
+  let tray = app.state::<Tray>();
+  let inner = tray.0.lock().ok()?;
+  inner.state.events.iter().find(|e| e.id == id).and_then(|e| e.join.clone())
+}
+
 fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
   match id.split_once(':') {
     Some(("join", ev)) => {
-      let url = app
-        .state::<Tray>()
-        .0
-        .lock()
-        .ok()
-        .and_then(|t| t.state.events.iter().find(|e| e.id == ev).and_then(|e| e.join.clone()));
-      if let Some(url) = url {
+      if let Some(url) = join_url(app, ev) {
         let _ = app.opener().open_url(url, None::<&str>);
       }
     }
@@ -407,7 +420,13 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
   std::thread::spawn(move || loop {
     std::thread::sleep(Duration::from_secs(5));
     let handle = app.clone();
-    let _ = app.run_on_main_thread(move || render(&handle));
+    let _ = app.run_on_main_thread(move || {
+      render(&handle);
+      let state = handle.state::<Tray>().0.lock().map(|t| t.state.clone()).ok();
+      if let Some(state) = state {
+        crate::alerts::check(&handle, &state, Local::now().timestamp_millis());
+      }
+    });
   });
 }
 
@@ -425,11 +444,13 @@ mod tests {
       join: None,
       join_label: None,
       going: false,
+      reminders: vec![],
+      meeting: false,
     }
   }
 
   fn state(events: Vec<TrayEvent>) -> TrayState {
-    TrayState { on: true, show_title: true, show_time: true, events }
+    TrayState { on: true, show_title: true, show_time: true, events, ..Default::default() }
   }
 
   #[test]

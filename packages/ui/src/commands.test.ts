@@ -204,6 +204,23 @@ describe("desktop settings", () => {
 		expect(() => off.item("menu-bar-title")).toThrow();
 	});
 
+	it("turns reminders on and off and picks when to offer to join", () => {
+		const set: unknown[] = [];
+		const { item } = setup({
+			alerts: { reminders: true, meetingLead: 5 },
+			onAlerts: (p) => set.push(p),
+		});
+		expect(item("reminders").label).toBe("Turn off event reminders");
+		item("reminders").run?.();
+		const lead = item("join-prompt").items ?? [];
+		expect(lead.map((i) => i.label)).toContain("5 min before (current)");
+		lead.find((i) => i.id === "join-prompt-off")?.run?.();
+		expect(set).toEqual([
+			{ reminders: false, meetingLead: 5 },
+			{ reminders: true, meetingLead: null },
+		]);
+	});
+
 	it("changes a shortcut from typed keys, or turns it off", async () => {
 		const calls: [string, string][] = [];
 		const { item } = setup({

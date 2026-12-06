@@ -16,6 +16,12 @@ export type ThemeChoice = "light" | "dark" | "system";
 /** System-wide shortcuts the desktop app offers. */
 export type GlobalAction = "show" | "new-event";
 
+/** Desktop: reminder notifications, and minutes before a meeting to offer to join it (null: never). */
+export interface AlertPrefs {
+	reminders: boolean;
+	meetingLead: number | null;
+}
+
 /** Desktop: the menu bar item, and whether it shows the event's title and time. */
 export interface MenuBarPrefs {
 	on: boolean;
@@ -81,6 +87,8 @@ export interface CommandContext {
 		| undefined;
 	menuBar?: MenuBarPrefs | undefined;
 	onMenuBar?: ((prefs: MenuBarPrefs) => void) | undefined;
+	alerts?: AlertPrefs | undefined;
+	onAlerts?: ((prefs: AlertPrefs) => void) | undefined;
 }
 
 /** A masked prompt that waits on `send` and asks again if it's turned down. */
@@ -244,6 +252,32 @@ export function buildCommands(c: CommandContext): CommandGroup[] {
 					run: () => set({ ...p, time: !p.time }),
 				},
 			);
+	}
+	if (c.onAlerts && c.alerts) {
+		const set = c.onAlerts;
+		const p = c.alerts;
+		app.push({
+			id: "reminders",
+			label: `Turn ${p.reminders ? "off" : "on"} event reminders`,
+			run: () => set({ ...p, reminders: !p.reminders }),
+		});
+		const lead = (m: number | null, label: string): CommandItem => ({
+			id: `join-prompt-${m ?? "off"}`,
+			label: p.meetingLead === m ? `${label} (current)` : label,
+			run: () => set({ ...p, meetingLead: m }),
+		});
+		app.push({
+			id: "join-prompt",
+			label: "Set when to offer to join meetings…",
+			items: [
+				lead(null, "Never"),
+				lead(0, "At the start"),
+				lead(1, "1 min before"),
+				lead(2, "2 min before"),
+				lead(3, "3 min before"),
+				lead(5, "5 min before"),
+			],
+		});
 	}
 	if (app.length) groups.push({ label: "App", items: app });
 

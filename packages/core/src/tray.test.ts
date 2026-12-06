@@ -79,6 +79,49 @@ describe("trayEvents", () => {
 		expect(list.map((e) => e.id)).toEqual(["kept"]);
 	});
 
+	it("reminds at the event's times, or else its calendar's defaults", () => {
+		const s = snap([
+			ev("own", "2026-03-10T11:00:00", "2026-03-10T12:00:00", {
+				reminders: [5],
+			}),
+			ev("none", "2026-03-10T11:00:00", "2026-03-10T12:00:00", {
+				reminders: [],
+			}),
+			ev("default", "2026-03-10T11:00:00", "2026-03-10T12:00:00"),
+		]);
+		const work = s.accounts[0]?.calendars[0];
+		if (work) work.defaultReminders = [10];
+		expect(trayEvents(s).map((e) => [e.id, e.reminders])).toEqual([
+			["own", [5]],
+			["none", []],
+			["default", [10]],
+		]);
+	});
+
+	it("counts events with other people on them as meetings", () => {
+		const list = trayEvents(
+			snap([
+				ev("solo", "2026-03-10T11:00:00", "2026-03-10T12:00:00", {
+					attendees: [{ email: "ada@example.com", self: true }],
+				}),
+				ev("room", "2026-03-10T11:00:00", "2026-03-10T12:00:00", {
+					attendees: [{ email: "room@example.com", resource: true }],
+				}),
+				ev("sync", "2026-03-10T11:00:00", "2026-03-10T12:00:00", {
+					attendees: [
+						{ email: "ada@example.com", self: true },
+						{ email: "grace@example.com" },
+					],
+				}),
+			]),
+		);
+		expect(list.map((e) => [e.id, e.meeting])).toEqual([
+			["solo", false],
+			["room", false],
+			["sync", true],
+		]);
+	});
+
 	it("carries the call link and what's still going", () => {
 		const [e] = trayEvents(
 			snap([

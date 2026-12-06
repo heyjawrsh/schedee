@@ -1,0 +1,93 @@
+/* The desktop join panel. */
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+	background: var(--surface-popover);
+}
+
+.sch-prompt {
+	box-sizing: border-box;
+	display: flex;
+	align-items: stretch;
+	gap: 10px;
+	height: 100%;
+	padding: 12px 12px 12px 14px;
+	font-family: var(--font-ui);
+	color: var(--text-primary);
+	user-select: none;
+	cursor: default;
+}
+
+.sch-prompt-bar {
+	flex: none;
+	width: 4px;
+	border-radius: 2px;
+}
+
+.sch-prompt-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 3px;
+}
+
+.sch-prompt-title {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 18px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.sch-prompt-when {
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.sch-prompt-actions {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	justify-content: space-between;
+}
+
+.sch-prompt-dismiss {
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--text-tertiary);
+	font-size: 16px;
+	line-height: 20px;
+	cursor: pointer;
+}
+
+.sch-prompt-dismiss:hover {
+	color: var(--text-primary);
+	background: var(--border-divider);
+}
+
+.sch-prompt-join {
+	height: 28px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 6px;
+	background: var(--accent);
+	color: var(--text-on-accent);
+	font: 500 13px / 28px var(--font-ui);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.sch-prompt-join:hover {
+	filter: brightness(1.08);
+}

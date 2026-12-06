@@ -21,6 +21,7 @@ export interface GoogleCalendarListEntry {
 	selected?: boolean;
 	timeZone?: string;
 	deleted?: boolean;
+	defaultReminders?: { method: string; minutes: number }[];
 }
 
 export interface GoogleEventTime {
@@ -94,6 +95,9 @@ export function mapGoogleCalendar(
 				? true
 				: undefined,
 		hidden: entry.selected === false || undefined,
+		defaultReminders: entry.defaultReminders?.length
+			? entry.defaultReminders.map((r) => r.minutes)
+			: undefined,
 	});
 }
 
@@ -235,9 +239,11 @@ export function mapGoogleEvent(
 			resource: a.resource || undefined,
 		}),
 	);
-	const reminders = e.reminders?.useDefault
-		? undefined
-		: e.reminders?.overrides?.map((r) => r.minutes);
+	// Undefined follows the calendar's default reminders; an empty list turns them off.
+	const reminders =
+		!e.reminders || e.reminders.useDefault
+			? undefined
+			: (e.reminders.overrides ?? []).map((r) => r.minutes);
 
 	return clean<CalendarEvent>({
 		id,
@@ -267,6 +273,6 @@ export function mapGoogleEvent(
 				: e.visibility === "default"
 					? undefined
 					: e.visibility,
-		reminders: reminders?.length ? reminders : undefined,
+		reminders,
 	});
 }

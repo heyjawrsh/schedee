@@ -10,6 +10,7 @@ export {
 export { ContextPanel } from "./ContextPanel";
 export { type ChipColors, chipColors, type Theme } from "./chipColors";
 export {
+	type AlertPrefs,
 	buildCommands,
 	type CalDavLogin,
 	type GlobalAction,

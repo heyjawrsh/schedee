@@ -29,6 +29,7 @@ import { CommandMenu } from "./CommandMenu";
 import { ContextPanel } from "./ContextPanel";
 import type { Theme } from "./chipColors";
 import {
+	type AlertPrefs,
 	buildCommands,
 	type CalDavLogin,
 	type GlobalAction,
@@ -114,6 +115,8 @@ export interface SchedeeProps {
 	openRequest?: { id: string; date: string; n: number } | undefined;
 	menuBar?: MenuBarPrefs | undefined;
 	onMenuBar?: (prefs: MenuBarPrefs) => void;
+	alerts?: AlertPrefs | undefined;
+	onAlerts?: (prefs: AlertPrefs) => void;
 }
 
 /** The app frame: sidebar, main view (day, N days, week or month) and context panel. */
@@ -144,6 +147,8 @@ export function Schedee({
 	openRequest,
 	menuBar,
 	onMenuBar,
+	alerts,
+	onAlerts,
 }: SchedeeProps) {
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
@@ -376,6 +381,8 @@ export function Schedee({
 		onGlobalShortcut,
 		menuBar,
 		onMenuBar,
+		alerts,
+		onAlerts,
 	});
 
 	// A CalDAV account signs in again with a password, asked for in the menu.

@@ -14,6 +14,10 @@ export interface TrayEvent {
 	join?: string;
 	joinLabel?: string;
 	going: boolean;
+	/** Minutes before start to remind, from the event or else its calendar's defaults. */
+	reminders: number[];
+	/** Has someone else on it, so it counts as a meeting for the join prompt. */
+	meeting: boolean;
 }
 
 const JOIN: Record<Conference["kind"], string> = {
@@ -72,6 +76,9 @@ export function trayEvents(
 				? { join: i.conference.url, joinLabel: JOIN[i.conference.kind] }
 				: {}),
 			going: going.has(i.id),
+			reminders:
+				i.reminders ?? calendars.get(i.calendarId)?.defaultReminders ?? [],
+			meeting: !!i.attendees?.some((a) => !a.self && !a.resource),
 		}))
 		.filter((e) => e.end > from)
 		.sort((a, b) => a.start - b.start || a.end - b.end);

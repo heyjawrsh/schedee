@@ -3,7 +3,7 @@
  * kept on this device and handed to the OS at startup.
  */
 import { parseKeys, type TrayEvent } from "@schedee/core";
-import type { GlobalAction, MenuBarPrefs } from "@schedee/ui";
+import type { AlertPrefs, GlobalAction, MenuBarPrefs } from "@schedee/ui";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -77,6 +77,7 @@ export function onNewEventShortcut(run: () => void): () => void {
 
 const MENU_BAR_KEY = "schedee.menuBar";
 const GOING_KEY = "schedee.stillGoing";
+const ALERTS_KEY = "schedee.alerts";
 
 function load<T>(key: string, fallback: T): T {
 	try {
@@ -99,20 +100,30 @@ export const menuBarPrefs = () =>
 	load<MenuBarPrefs>(MENU_BAR_KEY, { on: true, title: true, time: true });
 export const saveMenuBarPrefs = (p: MenuBarPrefs) => store(MENU_BAR_KEY, p);
 
+export const alertPrefs = () =>
+	load<AlertPrefs>(ALERTS_KEY, { reminders: true, meetingLead: 5 });
+export const saveAlertPrefs = (p: AlertPrefs) => store(ALERTS_KEY, p);
+
 /** Meetings the user said are still going, kept so a restart doesn't drop them. */
 export const stillGoing = () =>
 	new Set(Object.keys(load<Record<string, true>>(GOING_KEY, {})));
 export const saveStillGoing = (ids: ReadonlySet<string>) =>
 	store(GOING_KEY, Object.fromEntries([...ids].map((id) => [id, true])));
 
-/** Hands the menu bar item what it shows; it keeps the times current by itself. */
-export const setTray = (prefs: MenuBarPrefs, events: TrayEvent[]) =>
+/** Hands the menu bar, reminders and join panel their events; they keep time by themselves. */
+export const setTray = (
+	prefs: MenuBarPrefs,
+	alerts: AlertPrefs,
+	events: TrayEvent[],
+) =>
 	invoke("tray_set", {
 		state: {
 			on: prefs.on,
 			showTitle: prefs.title,
 			showTime: prefs.time,
 			events,
+			reminders: alerts.reminders,
+			meetingLead: alerts.meetingLead,
 		},
 	}).catch((e: unknown) => console.warn("Couldn't update the menu bar:", e));
 

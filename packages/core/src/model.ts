@@ -19,6 +19,8 @@ export interface Calendar {
 	readOnly?: boolean;
 	/** Set while this calendar can't be loaded (a feed that fails to fetch or parse). */
 	problem?: "sync_failed";
+	/** Minutes before start, for events that use the calendar's default reminders. */
+	defaultReminders?: number[];
 }
 
 export interface Account {
