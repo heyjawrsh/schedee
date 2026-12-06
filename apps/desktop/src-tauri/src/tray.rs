@@ -18,6 +18,8 @@ const ID: &str = "schedee";
 const MIN: i64 = 60_000;
 /// A meeting marked "still going" stays current this long past its scheduled end.
 const OVERRUN: i64 = 3 * 60 * MIN;
+/// After its scheduled end, a meeting stays in the menu this long, so it can be marked still going.
+const GRACE: i64 = 15 * MIN;
 /// The next meeting shows in the menu bar from this long before it starts.
 const PREVIEW: i64 = 12 * 60 * MIN;
 const MAX_ROWS: usize = 12;
@@ -137,12 +139,21 @@ fn day_label(ms: i64, now: i64) -> String {
   }
 }
 
-/// The meeting under way: the latest-starting one, counting one marked still going for a while.
+/// The meeting under way. One the user said is still going wins over one that started since,
+/// since they're still in it; otherwise the latest to start.
 fn current(events: &[TrayEvent], now: i64) -> Option<&TrayEvent> {
   events
     .iter()
     .filter(|e| e.start <= now && (now < e.end || (e.going && now < e.end + OVERRUN)))
-    .max_by_key(|e| e.start)
+    .max_by_key(|e| (e.going, e.start))
+}
+
+/// The meeting that most recently reached its scheduled end, for a short while after.
+fn just_ended(events: &[TrayEvent], now: i64) -> Option<&TrayEvent> {
+  events
+    .iter()
+    .filter(|e| !e.going && e.start < e.end && e.end <= now && now < e.end + GRACE)
+    .max_by_key(|e| e.end)
 }
 
 pub fn view(s: &TrayState, now: i64) -> View {
@@ -173,7 +184,16 @@ pub fn view(s: &TrayState, now: i64) -> View {
       label: format!("Join {}", e.join_label.as_deref().unwrap_or("call")),
     })
   };
+  if let Some(e) = just_ended(&s.events, now) {
+    rows.push(Row::Header(format!("Ended {} ago", span_long(now - e.end))));
+    rows.push(event_row(e));
+    rows.push(Row::Done { id: e.id.clone() });
+    rows.push(Row::Going { id: e.id.clone(), on: false });
+  }
   if let Some(c) = cur {
+    if !rows.is_empty() {
+      rows.push(Row::Separator);
+    }
     rows.push(Row::Header(if now < c.end {
       format!("Ending in {}", span_long(c.end - now))
     } else {
@@ -437,6 +457,28 @@ mod tests {
     assert_eq!(v.title.as_deref(), Some("Event a · 8m over"));
     assert_eq!(v.rows[0], Row::Header("Over by 8 min".into()));
     assert!(v.rows.contains(&Row::Going { id: "a".into(), on: true }));
+  }
+
+  #[test]
+  fn a_meeting_that_just_ended_can_still_be_marked_still_going() {
+    let s = state(vec![ev("a", 0, 30), ev("b", 60, 90)]);
+    let v = view(&s, 33 * MIN);
+    // The menu bar moves on to the next meeting...
+    assert_eq!(v.title.as_deref(), Some("Event b · in 27m"));
+    // ...while the menu keeps the one that just ended, for a while.
+    assert_eq!(v.rows[0], Row::Header("Ended 3 min ago".into()));
+    assert!(v.rows.contains(&Row::Going { id: "a".into(), on: false }));
+    assert!(v.rows.contains(&Row::Done { id: "a".into() }));
+    let later = view(&s, 46 * MIN);
+    assert!(!later.rows.contains(&Row::Done { id: "a".into() }));
+  }
+
+  #[test]
+  fn a_meeting_still_going_wins_over_the_one_that_started_since() {
+    let mut a = ev("a", 0, 30);
+    a.going = true;
+    let v = view(&state(vec![a, ev("b", 30, 60)]), 35 * MIN);
+    assert_eq!(v.title.as_deref(), Some("Event a · 5m over"));
   }
 
   #[test]
