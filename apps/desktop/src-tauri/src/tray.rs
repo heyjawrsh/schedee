@@ -2,7 +2,7 @@
 //! starts, with a menu of what's coming up. The webview sends the events whenever they change; this
 //! side keeps the times current, so the item stays right while the window is hidden.
 
-use chrono::{Local, TimeZone};
+use chrono::{Datelike, Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -81,6 +81,8 @@ pub struct View {
   pub title: Option<String>,
   /// The colour bar of the meeting shown, or None for the plain icon.
   pub color: Option<String>,
+  /// Today's date, for the idle icon.
+  pub day: u32,
   pub rows: Vec<Row>,
 }
 
@@ -203,6 +205,7 @@ pub fn view(s: &TrayState, now: i64) -> View {
   View {
     title,
     color: shown.map(|e| e.color.clone()),
+    day: Local.timestamp_millis_opt(now).single().map_or(1, |d| d.day()),
     rows,
   }
 }
@@ -230,29 +233,9 @@ fn bar(color: &str, w: u32, h: u32, inset: u32) -> Image<'static> {
   Image::new_owned(px, w, h)
 }
 
-/// The idle icon: a small calendar outline, drawn as a template so macOS tints it.
-fn glyph() -> Image<'static> {
-  let (w, h) = (36u32, 36u32);
-  let mut px = vec![0u8; (w * h * 4) as usize];
-  let mut dot = |x: u32, y: u32| {
-    let i = ((y * w + x) * 4) as usize;
-    px[i + 3] = 255;
-  };
-  for y in 7..32 {
-    for x in 5..31 {
-      let edge = !(8..=27).contains(&x) || !(14..=28).contains(&y);
-      let corner = (x == 5 || x == 30) && (y == 7 || y == 31);
-      if edge && !corner {
-        dot(x, y);
-      }
-    }
-  }
-  for y in 3..10 {
-    for x in (11..14).chain(22..25) {
-      dot(x, y);
-    }
-  }
-  Image::new_owned(px, w, h)
+/// The idle icon: a calendar page with today's date, as a template so macOS tints it.
+fn calendar(day: u32) -> Image<'static> {
+  Image::new_owned(crate::icon::calendar(day), crate::icon::SIZE, crate::icon::SIZE)
 }
 
 fn menu<R: Runtime>(app: &AppHandle<R>, rows: &[Row]) -> tauri::Result<Menu<R>> {
@@ -358,14 +341,16 @@ fn render<R: Runtime>(app: &AppHandle<R>) {
   };
   let _ = tray.set_visible(true);
   let old = inner.shown.take();
-  if old.as_ref().map(|o| (&o.color, o.title.is_some())) != Some((&v.color, v.title.is_some())) {
+  if old.as_ref().map(|o| (&o.color, o.title.is_some(), o.day))
+    != Some((&v.color, v.title.is_some(), v.day))
+  {
     match &v.color {
       Some(c) => {
         let _ = tray.set_icon(Some(bar(c, 6, 36, 5)));
         let _ = tray.set_icon_as_template(false);
       }
       None => {
-        let _ = tray.set_icon(Some(glyph()));
+        let _ = tray.set_icon(Some(calendar(v.day)));
         let _ = tray.set_icon_as_template(true);
       }
     }

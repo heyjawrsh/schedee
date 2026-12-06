@@ -2,6 +2,7 @@ mod caldav;
 mod desktop;
 mod feed;
 mod google;
+mod icon;
 mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
