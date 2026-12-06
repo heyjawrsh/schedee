@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const chip = (page: Page, text: string) =>
-	page.locator(".sch-chip[data-event-id]", { hasText: text });
+	page.locator(".sch-chip[data-event-id]", { hasText: text }).first();
 const panel = (page: Page) => page.locator("[data-event-panel]");
 
 /** Local "YYYY-MM-DDTHH:MM:00", `minutes` from now. */

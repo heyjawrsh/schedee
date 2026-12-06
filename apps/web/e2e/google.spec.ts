@@ -164,7 +164,7 @@ async function fakeGoogle(context: BrowserContext) {
 }
 
 const chip = (page: Page, text: string) =>
-	page.locator(".sch-chip[data-event-id]", { hasText: text });
+	page.locator(".sch-chip[data-event-id]", { hasText: text }).first();
 
 test("adding a Google account swaps the demo for the synced calendar", async ({
 	page,
