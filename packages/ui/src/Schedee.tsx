@@ -32,6 +32,7 @@ import {
 	buildCommands,
 	type CalDavLogin,
 	type GlobalAction,
+	type MenuBarPrefs,
 	type ThemeChoice,
 } from "./commands";
 import { DaysView } from "./DaysView";
@@ -109,6 +110,10 @@ export interface SchedeeProps {
 	createRequest?: number;
 	/** Marks an instance done at `at` (now), or clears it with null. Without it there's no option. */
 	onDone?: (instanceId: string, calendarId: string, at: string | null) => void;
+	/** Each new value shows that date and opens the event, as from the menu bar. */
+	openRequest?: { id: string; date: string; n: number } | undefined;
+	menuBar?: MenuBarPrefs | undefined;
+	onMenuBar?: (prefs: MenuBarPrefs) => void;
 }
 
 /** The app frame: sidebar, main view (day, N days, week or month) and context panel. */
@@ -136,6 +141,9 @@ export function Schedee({
 	onGlobalShortcut,
 	createRequest,
 	onDone,
+	openRequest,
+	menuBar,
+	onMenuBar,
 }: SchedeeProps) {
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
@@ -303,6 +311,11 @@ export function Schedee({
 	useEffect(() => {
 		if (createRequest) createToday.current();
 	}, [createRequest]);
+	useEffect(() => {
+		if (!openRequest) return;
+		setViewState((v) => goTo(v, Temporal.PlainDate.from(openRequest.date)));
+		setSelectedId(openRequest.id);
+	}, [openRequest]);
 
 	// Search: the query lives here so results survive opening an event from them.
 	const [query, setQuery] = useState("");
@@ -361,6 +374,8 @@ export function Schedee({
 		onLaunchAtLogin,
 		globalShortcuts,
 		onGlobalShortcut,
+		menuBar,
+		onMenuBar,
 	});
 
 	// A CalDAV account signs in again with a password, asked for in the menu.

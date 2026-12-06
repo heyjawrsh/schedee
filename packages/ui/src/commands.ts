@@ -16,6 +16,13 @@ export type ThemeChoice = "light" | "dark" | "system";
 /** System-wide shortcuts the desktop app offers. */
 export type GlobalAction = "show" | "new-event";
 
+/** Desktop: the menu bar item, and whether it shows the event's title and time. */
+export interface MenuBarPrefs {
+	on: boolean;
+	title: boolean;
+	time: boolean;
+}
+
 const GLOBAL_LABELS: Record<GlobalAction, string> = {
 	show: "show or hide Schedee",
 	"new-event": "create an event",
@@ -72,6 +79,8 @@ export interface CommandContext {
 	onGlobalShortcut?:
 		| ((action: GlobalAction, keys: string) => Promise<boolean>)
 		| undefined;
+	menuBar?: MenuBarPrefs | undefined;
+	onMenuBar?: ((prefs: MenuBarPrefs) => void) | undefined;
 }
 
 /** A masked prompt that waits on `send` and asks again if it's turned down. */
@@ -211,6 +220,30 @@ export function buildCommands(c: CommandContext): CommandGroup[] {
 				},
 			});
 		}
+	}
+	if (c.onMenuBar && c.menuBar) {
+		const set = c.onMenuBar;
+		const p = c.menuBar;
+		app.push({
+			id: "menu-bar",
+			label: p.on
+				? "Hide Schedee in the menu bar"
+				: "Show Schedee in the menu bar",
+			run: () => set({ ...p, on: !p.on }),
+		});
+		if (p.on)
+			app.push(
+				{
+					id: "menu-bar-title",
+					label: `${p.title ? "Hide" : "Show"} event titles in the menu bar`,
+					run: () => set({ ...p, title: !p.title }),
+				},
+				{
+					id: "menu-bar-time",
+					label: `${p.time ? "Hide" : "Show"} event times in the menu bar`,
+					run: () => set({ ...p, time: !p.time }),
+				},
+			);
 	}
 	if (app.length) groups.push({ label: "App", items: app });
 

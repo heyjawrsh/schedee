@@ -13,6 +13,7 @@ export {
 	buildCommands,
 	type CalDavLogin,
 	type GlobalAction,
+	type MenuBarPrefs,
 	type ThemeChoice,
 } from "./commands";
 export { DaysView, type DaysViewProps } from "./DaysView";

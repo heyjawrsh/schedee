@@ -2,6 +2,7 @@ mod caldav;
 mod desktop;
 mod feed;
 mod google;
+mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -10,6 +11,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::Builder::new().build())
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .manage(desktop::Shortcuts::default())
+    .manage(tray::Tray::default())
     .invoke_handler(tauri::generate_handler![
       google::google_sign_in,
       google::google_refresh,
@@ -21,8 +23,10 @@ pub fn run() {
       desktop::autostart_get,
       desktop::autostart_set,
       desktop::shortcut_set,
+      tray::tray_set,
     ])
     .setup(|app| {
+      tray::start(app.handle());
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()

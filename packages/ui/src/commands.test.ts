@@ -189,6 +189,21 @@ describe("desktop settings", () => {
 		expect(set).toEqual([true, false]);
 	});
 
+	it("shows and hides the menu bar item, its titles and its times", () => {
+		const set: unknown[] = [];
+		const all = { on: true, title: true, time: true };
+		const { item } = setup({ menuBar: all, onMenuBar: (p) => set.push(p) });
+		expect(item("menu-bar").label).toBe("Hide Schedee in the menu bar");
+		expect(item("menu-bar-title").label).toBe(
+			"Hide event titles in the menu bar",
+		);
+		item("menu-bar-time").run?.();
+		expect(set).toEqual([{ on: true, title: true, time: false }]);
+		const off = setup({ menuBar: { ...all, on: false }, onMenuBar: () => {} });
+		expect(off.item("menu-bar").label).toBe("Show Schedee in the menu bar");
+		expect(() => off.item("menu-bar-title")).toThrow();
+	});
+
 	it("changes a shortcut from typed keys, or turns it off", async () => {
 		const calls: [string, string][] = [];
 		const { item } = setup({

@@ -2,24 +2,33 @@ import {
 	type CalendarSnapshot,
 	type EditResult,
 	Temporal,
+	type TrayEvent,
+	trayEvents,
 } from "@schedee/core";
 import {
 	type CalDavLogin,
 	type GlobalAction,
+	type MenuBarPrefs,
 	Schedee,
 	type Theme,
 	type ThemeChoice,
 } from "@schedee/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { demoSeed } from "./demo";
 import {
 	launchAtLogin,
+	menuBarPrefs,
 	onNewEventShortcut,
+	onTrayAction,
 	registerShortcuts,
 	savedShortcuts,
+	saveMenuBarPrefs,
+	saveStillGoing,
 	setLaunchAtLogin,
 	setShortcut,
+	setTray,
 	shortcutLabel,
+	stillGoing,
 } from "./desktop";
 import {
 	addCalDavAccount,
@@ -123,10 +132,12 @@ function useLiveSnapshot(
 			removeEventListener("online", pull);
 		};
 	}, [enabled]);
-	return [
-		data ? { ...data, now, timeZone: zone, timeZoneLabel: zoneLabel } : null,
-		store,
-	];
+	const snapshot = useMemo(
+		() =>
+			data ? { ...data, now, timeZone: zone, timeZoneLabel: zoneLabel } : null,
+		[data, now],
+	);
+	return [snapshot, store];
 }
 
 const labels = () => {
@@ -137,17 +148,67 @@ const labels = () => {
 	};
 };
 
-/** Desktop: opening at login, and the system-wide shortcuts with what they ask for. */
-function useDesktop(enabled: boolean) {
+/** Desktop: opening at login, the system-wide shortcuts, and the menu bar item. */
+function useDesktop(
+	enabled: boolean,
+	live: CalendarSnapshot | null,
+	store: LocalStore | null,
+) {
 	const [atLogin, setAtLogin] = useState(false);
 	const [shortcuts, setShortcuts] = useState(labels);
 	const [createRequest, setCreateRequest] = useState(0);
+	const [menuBar, setMenuBar] = useState(menuBarPrefs);
+	const [going, setGoing] = useState(stillGoing);
+	const [openRequest, setOpenRequest] = useState<{
+		id: string;
+		date: string;
+		n: number;
+	}>();
 	useEffect(() => {
 		if (!enabled) return;
 		void launchAtLogin().then(setAtLogin);
 		void registerShortcuts();
 		return onNewEventShortcut(() => setCreateRequest((n) => n + 1));
 	}, [enabled]);
+
+	// The menu bar item gets the next two days whenever they change; it keeps time by itself.
+	const tray = useRef<TrayEvent[]>([]);
+	useEffect(() => {
+		if (!enabled || !live) return;
+		tray.current = trayEvents(live, going);
+		void setTray(menuBar, tray.current);
+	}, [enabled, live, going, menuBar]);
+
+	const latest = useRef({ live, store, going });
+	latest.current = { live, store, going };
+	useEffect(() => {
+		if (!enabled) return;
+		const setGoingSaved = (next: Set<string>) => {
+			saveStillGoing(next);
+			setGoing(next);
+		};
+		return onTrayAction(({ action, id }) => {
+			const e = tray.current.find((t) => t.id === id);
+			const { live, store, going } = latest.current;
+			if (!e || !live) return;
+			if (action === "open") {
+				const date = Temporal.Instant.fromEpochMilliseconds(e.start)
+					.toZonedDateTimeISO(live.timeZone)
+					.toPlainDate()
+					.toString();
+				setOpenRequest((r) => ({ id, date, n: (r?.n ?? 0) + 1 }));
+			} else if (action === "done") {
+				void store?.setDone(id, e.calendarId, nowIso());
+				if (going.has(id))
+					setGoingSaved(new Set([...going].filter((g) => g !== id)));
+			} else {
+				const next = new Set(going);
+				if (!next.delete(id)) next.add(id);
+				setGoingSaved(next);
+			}
+		});
+	}, [enabled]);
+
 	if (!enabled) return {};
 	return {
 		launchAtLogin: atLogin,
@@ -164,6 +225,12 @@ function useDesktop(enabled: boolean) {
 			return ok;
 		},
 		createRequest,
+		openRequest,
+		menuBar,
+		onMenuBar: (p: MenuBarPrefs) => {
+			saveMenuBarPrefs(p);
+			setMenuBar(p);
+		},
 	};
 }
 
@@ -171,7 +238,7 @@ export function App() {
 	const injected = window.__SCHEDEE_SNAPSHOT__ ?? null;
 	const [live, store] = useLiveSnapshot(!injected);
 	const [theme, themeChoice, setThemeChoice] = useTheme();
-	const desktop = useDesktop(!injected && isDesktop());
+	const desktop = useDesktop(!injected && isDesktop(), live, store);
 	const snapshot = injected ?? live;
 	if (!snapshot) return null;
 	return (

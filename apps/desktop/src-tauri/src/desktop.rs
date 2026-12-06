@@ -45,7 +45,7 @@ fn toggle<R: Runtime>(app: &AppHandle<R>) {
   }
 }
 
-fn reveal<R: Runtime>(app: &AppHandle<R>) {
+pub(crate) fn reveal<R: Runtime>(app: &AppHandle<R>) {
   #[cfg(target_os = "macos")]
   let _ = app.show();
   if let Some(w) = app.get_webview_window("main") {
