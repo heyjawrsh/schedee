@@ -88,6 +88,10 @@ The desktop app adds two shortcuts that work from any app: ⌃⌥⌘S shows or h
 
 When a meeting ends early, open it and choose **Mark as done** from the ⋯ menu. It dims like a past event. A meeting that ran over can still be marked done for 3 hours after its scheduled end. The time you mark it is kept as the meeting's real end. Marks stay on this device and are never sent to Google or iCloud. Choose **Mark as not done** to undo.
 
+### Menu bar
+
+The desktop app shows the meeting under way in the menu bar with the time it has left, or the next one with the time until it starts. Click it for what's coming up today and tomorrow, to join a call, or to open an event in Schedee. When a meeting ends early, choose **Mark as done** and it moves on to the next one. When a meeting runs over, choose **Still going**, which counts the minutes over; it stays offered for 15 minutes after a meeting's scheduled end. With nothing coming up, the item shows today's date. Use the command menu (⌘K, then "menu bar") to hide the item, or the event titles or times in it.
+
 ### Calendar feeds
 
 Press ⌘K and choose **Subscribe to calendar feed**, then paste a `webcal://` or `https://` link (holidays, sports fixtures, a shared calendar's secret address). Feeds are read-only and sit under **Subscriptions** in the sidebar. They refresh about once an hour, or as often as the feed asks but no more than every 15 minutes. If a feed can't be loaded, a warning shows on its row and the last copy stays on screen.
